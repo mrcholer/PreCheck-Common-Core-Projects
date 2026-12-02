@@ -384,6 +384,8 @@ int main(int argc, char **argv)
 		pt_sh->checks = 0;
 		pt_sh->used_gb = 0;
 		pt_front = 0;
+		printf("B\t%s\t%s\t%s\n", t->func, t->cat, t->name);
+		fflush(stdout);
 		s = pt_run_child(t->fn, 0, msg, sizeof(msg));
 		emit(t, s, msg, 0);
 		if (s == S_PASS && front_on && pt_sh->used_gb && t->tier != T_UB)
@@ -392,6 +394,8 @@ int main(int argc, char **argv)
 			pt_sh->hint[0] = 0;
 			pt_sh->checks = 0;
 			pt_front = 1;
+			printf("B\t%s\t%s\t%s [front guard]\n", t->func, t->cat, t->name);
+			fflush(stdout);
 			s = pt_run_child(t->fn, 0, msg, sizeof(msg));
 			pt_front = 0;
 			emit(t, s, msg, 1);

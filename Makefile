@@ -48,7 +48,7 @@ version:
 
 test: check
 	@"$(PYTHON)" -B "$(LAUNCHER)" printf --list
-	@cd "$(ROOT)" && "$(PYTHON)" -B -m unittest selftest.test_printf
+	@cd "$(ROOT)" && "$(PYTHON)" -B -m unittest selftest.test_printf selftest.test_live
 
 help:
 	@printf '%s\n' 'make / make install   Install prtest locally (no sudo)' \
