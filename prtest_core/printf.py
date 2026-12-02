@@ -7,7 +7,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import __version__, harness, project, report, spec
+from . import __version__, harness, project, report, spec, live
 from .results import Result, project_result as PR
 from .util import run, tail
 
@@ -158,7 +158,8 @@ def submission_checks(proj, root, results, no_norm):
             results.append(PR("Norminette", "SKIP", "", "not installed"))
 
 
-def main(o, start):
+def main(o, start, progress=None):
+    progress = progress or live.Progress(o)
     from .cli import die
     names = o.target[:]
     explicit = names and names[0] in ("printf", "ft_printf")
@@ -193,18 +194,22 @@ def main(o, start):
                 print("%-16s %-8s %s" % (row.func, row.cat, row.name))
             print("\n%d tests" % len(rows))
             return 0
+    progress.stage("ft_printf · preparing isolated project copy")
     root, proj = project.make_sandbox(path)
-    results = []
+    results = live.ResultList(progress)
     build_failed = False
     try:
         check(results, "detected as ft_printf", True)
+        progress.stage("Header, README and Norm")
         submission_checks(proj, root, results, o.no_norm)
+        progress.stage("Makefile and archive checks")
         if not make_checks(proj, results):
             build_failed = True
         elif not static_checks(proj, results):
             build_failed = True
         elif cats != {"project"}:
             def suite(categories):
+                progress.stage("Compiling %s test harness" % ("bonus" if "bonus" in categories else "mandatory"))
                 binary, log = build(root, proj)
                 if not binary:
                     results.append(PR("harness compilation", "FAIL", "linked harness", tail(log)))
@@ -213,9 +218,10 @@ def main(o, start):
                 rank = {"PASS": 0, "INFO": 1, "WARN": 2, "FAIL": 3, "LEAK": 4, "MEMORY": 4, "TIMEOUT": 5, "CRASH": 5}
                 for i in range(o.runs):
                     seed = (o.seed + i * 0x9E3779B9) & 0xffffffff
+                    progress.stage("%s · run %d/%d · seed 0x%x" % ("Bonus" if "bonus" in categories else "Mandatory", i + 1, o.runs, seed))
                     rows, err = harness.run_harness(binary, root, ["ft_printf"], categories, o.probe_ub,
                         o.stress, seed, o.timeout, valgrind=o.valgrind,
-                        poison=[0xA5,0xFF,0x01,0x7F,0x5A,0xC3][i % 6], front=not o.no_front)
+                        poison=[0xA5,0xFF,0x01,0x7F,0x5A,0xC3][i % 6], front=not o.no_front, progress=progress)
                     if not rows:
                         results.append(PR("harness execution", "FAIL", "test results", err or "no results"))
                         return False
@@ -249,6 +255,7 @@ def main(o, start):
         _, cc = run(["cc", "--version"])
         meta = dict(version=__version__, path=str(path), sandbox=str(root), cc=cc.splitlines()[0] if cc else "cc",
                     seed=o.seed, project="ft_printf", subject="12.1", archive=ARCHIVE, categories=["printf", "bonus"])
+        progress.finish()
         if o.json:
             print(json.dumps({"meta": meta, "results": [x.to_dict() for x in results], "summary": report.counts(results)}, indent=1))
         else:

@@ -111,6 +111,25 @@ prtest printf . --valgrind
 
 `--sanitize` and `--opt` are not supported for printf yet; testing uses your actual built archive. `--valgrind` requires Valgrind. If Norminette is absent, printf reports a skip. Libft options remain unchanged.
 
+### Live testing
+
+Progress is enabled by default for text reports. Each project check and
+harness case is shown as it runs, with its real verdict, elapsed test time,
+individual check count and failure details. Repeated runs show their seed.
+
+```sh
+prtest printf .                 # live by default
+prtest libft . --live            # force live progress
+prtest printf . --bonus --live
+prtest printf . --no-live        # final report only
+prtest printf . --json          # machine-readable output, no progress
+prtest printf . --json --live   # JSON on stdout, progress on stderr
+```
+
+Live progress is written to stderr and flushed immediately. The final report
+remains on stdout. `--failed-only` hides passing case progress.
+Run `make update` in the tester checkout to receive the latest version.
+
 ### Shared engine improvements
 
 - Automatic printf detection and isolated subject profiles.

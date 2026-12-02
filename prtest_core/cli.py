@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import __version__, harness, project, report, spec
+from . import __version__, harness, project, report, spec, live
 from .results import Result, project_result
 from .util import run, tail
 
@@ -35,6 +35,9 @@ def parse_args(argv):
     p.add_argument("--seed", type=lambda s: int(s, 0), default=0x2F9C41AA)
     p.add_argument("--timeout", type=int, default=10, help="seconds per test (default 10)")
     p.add_argument("--json", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--live", dest="live", action="store_true", default=None, help="show each check as it runs (default for text reports)")
+    mode.add_argument("--no-live", dest="live", action="store_false", help="only show the final report")
     p.add_argument("--no-color", action="store_true")
     p.add_argument("--no-norm", action="store_true", help="do not run norminette even if installed")
     p.add_argument("--list", action="store_true", help="list tests and exit")
@@ -67,6 +70,7 @@ def norm_funcs(items):
 def main(argv=None):
     o = parse_args(argv if argv is not None else sys.argv[1:])
     t0 = time.time()
+    progress = live.configure(o)
     if o.selftest:
         from selftest import run as selftest_run
         return selftest_run.main(o)
@@ -74,7 +78,7 @@ def main(argv=None):
         return die("--runs and --timeout must be positive")
     from . import printf
     if printf.matches(o.target):
-        return printf.main(o, t0)
+        return printf.main(o, t0, progress)
     if o.bonus:
         return die("--bonus is available for printf only")
     try:
@@ -116,8 +120,9 @@ def main(argv=None):
     if not info:
         return die("'%s' does not look like a Libft project (need a Makefile + libft.h / ft_*.c). Run from your repo root: prtest libft ." % path)
 
+    progress.stage("Libft · preparing isolated project copy")
     root, proj = project.make_sandbox(info["path"])
-    results = []
+    results = live.ResultList(progress)
     try:
         want_project = not cats or "project" in cats
         want_tests = not cats or any(c != "project" for c in cats)
@@ -126,6 +131,7 @@ def main(argv=None):
         init = project.initial_files(proj)
         if not funcs and want_project:
             project.hygiene_checks(proj, results)
+        progress.stage("Makefile and archive checks")
         ok, log = project.makefile_checks(proj, results, init)
         if not ok:
             for r in results:
@@ -133,6 +139,7 @@ def main(argv=None):
             text, code = report.render(results, o, _meta(root, info, o), time.time() - t0)
             print(text.rsplit("\nSummary", 1)[0])
             return die("build failed: cannot run tests without a working `make` producing libft.a")
+        progress.stage("Symbols, header and Norm")
         present = project.static_checks(proj, results)
         project.header_checks(proj, results, present)
         if not o.no_norm:
@@ -141,6 +148,7 @@ def main(argv=None):
             results = [r for r in results if r.status in ("FAIL",)]   # filters: only surface project failures
         tests = []
         if want_tests:
+            progress.stage("Compiling test harness")
             binary, text = harness.build(root, proj, present, sanitize=o.sanitize, strip_main=project.has_main[0], opt=o.opt)
             if not binary:
                 text2, _ = report.render(results, o, _meta(root, info, o), time.time() - t0)
@@ -159,8 +167,9 @@ def main(argv=None):
                 for i in range(max(1, o.runs)):
                     seed = (o.seed + i * 0x9E3779B9) & 0xFFFFFFFF
                     poison = POISONS[i % len(POISONS)] if o.runs > 1 else None
+                    progress.stage("Libft tests · run %d/%d · seed 0x%x" % (i + 1, o.runs, seed))
                     res, err = harness.run_harness(binary, root, runnable, None, o.probe_ub, o.stress, seed, o.timeout, o.sanitize,
-                                                   o.valgrind, poison=poison, front=not o.no_front)
+                                                   o.valgrind, poison=poison, front=not o.no_front, progress=progress)
                     if not res:
                         return die(err or "no tests returned")
                     for r in res:
@@ -178,6 +187,7 @@ def main(argv=None):
                 tests += list(merged.values())
         allres = results + tests
         meta = _meta(root, info, o)
+        progress.finish()
         if o.json:
             print(json.dumps({"meta": {k: str(v) for k, v in meta.items()}, "results": [r.to_dict() for r in allres],
                               "summary": report.counts(allres)}, indent=1))

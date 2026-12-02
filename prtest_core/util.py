@@ -1,9 +1,12 @@
 import os
 import subprocess
 
+from . import live
+
 
 def run(cmd, cwd=None, timeout=120, env=None):
     """Run a command, return (returncode, combined output). Never raises on timeout."""
+    live.command(cmd)
     e = dict(os.environ, LC_ALL="C")
     if env:
         e.update(env)

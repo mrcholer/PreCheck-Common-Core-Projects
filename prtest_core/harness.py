@@ -4,6 +4,10 @@ import os
 import re
 import shutil
 import subprocess
+import selectors
+import signal
+import tempfile
+import time
 from pathlib import Path
 
 from . import spec
@@ -86,7 +90,7 @@ def _condense(act):
 
 
 def run_harness(binary, workdir, functions=None, categories=None, probe=False, stress=False, seed=None,
-                timeout=3, sanitize=False, valgrind=False, list_only=False, poison=None, front=True):
+                timeout=3, sanitize=False, valgrind=False, list_only=False, poison=None, front=True, progress=None):
     args = [str(binary)]
     if list_only:
         args.append("--list")
@@ -115,24 +119,71 @@ def run_harness(binary, workdir, functions=None, categories=None, probe=False, s
     env = dict(os.environ, LC_ALL="C", **_env(workdir, sanitize, valgrind))
     if valgrind:
         env["PRTEST_LOG"] = str(Path(workdir) / "vglog")
-    try:
-        p = subprocess.run(cmd, cwd=workdir, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           universal_newlines=True, errors="replace", timeout=1800)
-    except subprocess.TimeoutExpired:
-        return [], "harness timed out"
     res = []
-    for line in p.stdout.splitlines():
+
+    def consume(line):
         parts = line.split("\t")
-        if parts[0] == "T" and len(parts) >= 10:
+        if parts[0] == "B" and len(parts) >= 4:
+            if progress:
+                progress.begin(parts[1], parts[3])
+        elif parts[0] == "T" and len(parts) >= 10:
             _, func, cat, name, tier, status, call, exp, act, hint = parts[:10]
             checks = int(parts[10]) if len(parts) > 10 and parts[10].isdigit() else 0
             act = _condense(act)
             if status == "INFO":
                 exp, hint = "any outcome (undefined behaviour in libc too)", ""
-            res.append(Result(func, cat, name, status, int(tier), call, exp, act, hint, checks))
+            row = Result(func, cat, name, status, int(tier), call, exp, act, hint, checks)
+            res.append(row)
+            if progress:
+                progress.result(row, test=True)
         elif parts[0] == "L" and len(parts) >= 5:
             res.append(Result(parts[1], parts[2], parts[3], "LIST", int(parts[4])))
-    err = p.stderr.strip()
-    if p.returncode != 0:
-        return [], "harness exited with %d after %d results\n%s" % (p.returncode, len(res), err)
+
+    try:
+        rc, err = stream_lines(cmd, workdir, env, consume)
+    except subprocess.TimeoutExpired:
+        return [], "harness timed out after %d results" % len(res)
+    except OSError as exc:
+        return [], "cannot execute harness: %s" % exc
+    if rc != 0:
+        return [], "harness exited with %d after %d results\n%s" % (rc, len(res), err)
     return res, err
+
+
+def stream_lines(cmd, cwd, env, consume, timeout=1800):
+    """Read complete protocol lines as they arrive; never wait for process exit
+    before reporting a case. stderr goes to disk to avoid a full-pipe deadlock."""
+    deadline = time.monotonic() + timeout
+    with tempfile.TemporaryFile() as errors:
+        p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                             stderr=errors, start_new_session=True)
+        try:
+            pending = b""
+            with selectors.DefaultSelector() as sel:
+                sel.register(p.stdout, selectors.EVENT_READ)
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0 or not sel.select(remaining):
+                        raise subprocess.TimeoutExpired(cmd, timeout)
+                    chunk = os.read(p.stdout.fileno(), 65536)
+                    if not chunk:
+                        break
+                    pending += chunk
+                    lines = pending.split(b"\n")
+                    pending = lines.pop()
+                    for line in lines:
+                        consume(line.decode("utf-8", errors="replace").rstrip("\r"))
+                if pending:
+                    consume(pending.decode("utf-8", errors="replace").rstrip("\r"))
+            rc = p.wait(timeout=max(0, deadline - time.monotonic()))
+            errors.seek(0)
+            return rc, errors.read().decode("utf-8", errors="replace").strip()
+        except BaseException:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            p.wait()
+            raise
+        finally:
+            p.stdout.close()
