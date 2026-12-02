@@ -18,8 +18,8 @@ RANK = {"PASS": 0, "INFO": 1, "WARN": 2, "FAIL": 3, "LEAK": 4, "MEMORY": 4, "TIM
 
 
 def parse_args(argv):
-    p = argparse.ArgumentParser(prog="prtest", description="Local tester for 42 projects (currently: libft). Never modifies your sources.")
-    p.add_argument("target", nargs="*", help="[libft] [path]   (default: libft in .)")
+    p = argparse.ArgumentParser(prog="prtest", description="Local tester for 42 projects (libft and ft_printf). Never modifies your sources.")
+    p.add_argument("target", nargs="*", help="[libft|printf|ft_printf] [path] (auto-detect)")
     p.add_argument("-f", "--function", action="append", default=[], help="only this function (ft_strlen or strlen); repeatable / comma separated")
     p.add_argument("-c", "--category", action="append", default=[], help="ctype|string|memory|convert|alloc|output|list|project")
     p.add_argument("-v", "--verbose", action="store_true", help="show every test name")
@@ -39,6 +39,7 @@ def parse_args(argv):
     p.add_argument("--no-norm", action="store_true", help="do not run norminette even if installed")
     p.add_argument("--list", action="store_true", help="list tests and exit")
     p.add_argument("--keep-sandbox", action="store_true")
+    p.add_argument("--bonus", action="store_true", help="run printf bonus after mandatory")
     p.add_argument("--selftest", action="store_true", help="validate prtest itself (golden libft + mutants)")
     p.add_argument("--version", action="version", version="prtest " + __version__)
     return p.parse_args(argv)
@@ -69,6 +70,13 @@ def main(argv=None):
     if o.selftest:
         from selftest import run as selftest_run
         return selftest_run.main(o)
+    if o.runs < 1 or o.timeout < 1:
+        return die("--runs and --timeout must be positive")
+    from . import printf
+    if printf.matches(o.target):
+        return printf.main(o, t0)
+    if o.bonus:
+        return die("--bonus is available for printf only")
     try:
         funcs = norm_funcs(o.function)
     except ValueError as e:
@@ -100,7 +108,7 @@ def main(argv=None):
     if names and names[0] in ("libft",):
         names = names[1:]
     elif names and names[0] not in ("libft",) and not os.path.exists(names[0]):
-        return die("unknown project '%s' (supported: libft)" % names[0])
+        return die("unknown project '%s' (supported: libft, printf)" % names[0])
     path = names[0] if names else "."
     if len(names) > 1:
         return die("too many arguments")
@@ -153,8 +161,8 @@ def main(argv=None):
                     poison = POISONS[i % len(POISONS)] if o.runs > 1 else None
                     res, err = harness.run_harness(binary, root, runnable, None, o.probe_ub, o.stress, seed, o.timeout, o.sanitize,
                                                    o.valgrind, poison=poison, front=not o.no_front)
-                    if err and not res:
-                        return die(err)
+                    if not res:
+                        return die(err or "no tests returned")
                     for r in res:
                         k = (r.func, r.name)
                         old = merged.get(k)
@@ -173,7 +181,7 @@ def main(argv=None):
         if o.json:
             print(json.dumps({"meta": {k: str(v) for k, v in meta.items()}, "results": [r.to_dict() for r in allres],
                               "summary": report.counts(allres)}, indent=1))
-            return 1 if report.counts(allres)["failed"] else 0
+            return 1 if report.failed(allres, o) else 0
         if note:
             print("note: " + note)
         text, code = report.render(allres, o, meta, time.time() - t0)

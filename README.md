@@ -7,7 +7,7 @@ A local, Linux-first testing toolkit for 42 students. PreCheck builds a copy of 
 | Project | Subject version | Status |
 |---|---|---|
 | Libft | 19.3 | Available |
-| ft_printf | 12.1 | Planned — implementation not yet merged or verified |
+| ft_printf | 12.1 | Implemented on this branch — runtime validation pending |
 
 PreCheck is an independent learning tool, not an official 42 evaluator or a guarantee of passing.
 
@@ -37,11 +37,11 @@ Optional: `valgrind`, `norminette`. Install: `./install.sh` (symlink in `~/.loca
 **PreCheck does not intentionally modify your submission files.** Your repo is copied to `/tmp/prtest-XXXX`, *your* Makefile is run there,
 and the resulting `libft.a` is what gets tested. Nothing is fixed or rewritten for you. This copy is not a security sandbox: only test projects and Makefiles you trust.
 
-## ft_printf — planned test profile
+## ft_printf — test profile
 
-The ft_printf profile targets subject v12.1. The following describes the intended coverage, not features already available in this branch.
+The ft_printf profile targets subject v12.1. The profile includes the following checks. Runtime regression validation is pending.
 
-| Area | Planned checks |
+| Area | Checks |
 |---|---|
 | Literal text and `%%` | Empty formats, adjacent percent escapes, mixed text |
 | `%c` and `%s` | All byte values, embedded NUL output, empty and long strings, read-only guarded inputs |
@@ -58,15 +58,15 @@ The required archive is `libftprintf.a`, and the root header is `ft_printf.h` wi
 a bundled Libft. External functions are limited to `malloc`, `free`, `write`,
 `va_start`, `va_arg`, `va_copy`, and `va_end` (the last four are normally macros).
 
-### Planned bonus checks
+### Bonus checks
 
 Width, precision, left alignment (`-`), zero padding (`0`), alternate form (`#`),
 positive signs (`+`) and space flags, including defined combinations.
-Bonus testing should be opt-in and gated by mandatory success. Invalid formats and
+Bonus testing is opt-in and gated by mandatory success. Invalid formats and
 mismatched arguments must not be treated as mandatory failures; NULL strings are
 a platform convention rather than an ISO C requirement.
 
-### Proposed commands (not available yet)
+### Usage
 
 ```sh
 prtest printf .
@@ -76,15 +76,18 @@ prtest printf . --verbose
 prtest printf . --failed-only
 prtest printf . --json
 prtest printf --list
+prtest printf . --valgrind
 ```
 
-### Shared engine roadmap
+`--sanitize` and `--opt` are not supported for printf yet; testing uses your actual built archive. `--valgrind` requires Valgrind. If Norminette is absent, printf reports a skip. Libft options remain unchanged.
 
-- Automatic project detection and isolated subject profiles.
+### Shared engine improvements
+
+- Automatic printf detection and isolated subject profiles.
 - Fail on missing mandatory symbols or incomplete harness results.
 - Consistent strict-mode exit codes in JSON and terminal output.
 - Bounded output and clearer crash/timeout diagnostics.
-- Regression tests for Libft and ft_printf, including intentionally broken implementations.
+- A printf harness smoke test; broader mutation and regression validation remains pending.
 
 ## How big is the Libft test suite?
 

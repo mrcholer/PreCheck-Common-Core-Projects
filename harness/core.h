@@ -17,7 +17,7 @@
 # define T_CONV 2
 # define T_UB   3
 
-# define PT_RC_PASS   0
+# define PT_RC_PASS   20
 # define PT_RC_FAIL   10
 # define PT_RC_LEAK   11
 # define PT_RC_MEMORY 12

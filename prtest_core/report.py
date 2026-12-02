@@ -45,6 +45,11 @@ def counts(results):
     return c
 
 
+def failed(results, opts):
+    c = counts(results)
+    return bool(c["failed"] or c["missing"] or (opts.strict and c["warnings"]))
+
+
 def _detail(r, st, indent="     "):
     out = []
     for label, val in (("call", r.call), ("expected", r.expected), ("actual", r.actual), ("hint", r.hint)):
@@ -63,7 +68,7 @@ def render(results, opts, meta, elapsed):
     def ic(s):
         return s if uni else ASCII.get(s, s)
 
-    out.append(st.c("1", "prtest %s · libft (subject %s) · %s" % (meta["version"], spec.SPEC_VERSION, meta["path"])))
+    out.append(st.c("1", "prtest %s · %s (subject %s) · %s" % (meta["version"], meta.get("project", "libft"), meta.get("subject", spec.SPEC_VERSION), meta["path"])))
     out.append(st.c("90", "sandbox %s · %s · seed 0x%x%s" % (meta["sandbox"], meta["cc"], meta["seed"], " · sanitizers" if meta.get("sanitize") else "")))
     out.append("")
     proj = [r for r in results if r.cat == "project"]
@@ -79,16 +84,16 @@ def render(results, opts, meta, elapsed):
     by = {}
     for r in results:
         if r.cat != "project":
-            by.setdefault(r.func, []).append(r)
+            by.setdefault((r.cat, r.func), []).append(r)
     shown_any = False
-    for cat in spec.CATEGORIES:
-        funcs = [f["name"] for f in spec.FUNCS if f["cat"] == cat and f["name"] in by]
+    for cat in meta.get("categories", spec.CATEGORIES):
+        funcs = list(dict.fromkeys(fn for category, fn in by if category == cat))
         lines = []
         for fn in funcs:
-            rs = by[fn]
+            rs = by[(cat, fn)]
             tests = [r for r in rs if r.status != "MISSING"]
             if rs and rs[0].status == "MISSING":
-                sym, line = "MISSING", "  %s %-18s not found in libft.a" % (st.status("MISSING", ic("-")), fn)
+                sym, line = "MISSING", "  %s %-18s not found in %s" % (st.status("MISSING", ic("-")), fn, meta.get("archive", "libft.a"))
             else:
                 ok = sum(1 for r in tests if r.status == "PASS")
                 bad = any(r.failing for r in tests)
@@ -97,7 +102,7 @@ def render(results, opts, meta, elapsed):
                 total = sum(1 for r in tests if r.status != "INFO")
                 line = "  %s %-18s %d/%d%s" % (st.status(sym, ic(ICON[sym])), fn, ok, total,
                                                ("   %d warning(s)" % sum(1 for r in tests if r.status == "WARN")) if warn else "")
-            if opts.failed_only and sym in ("PASS", "MISSING"):
+            if opts.failed_only and sym == "PASS":
                 continue
             lines.append(line)
             if opts.verbose:
@@ -137,6 +142,6 @@ def render(results, opts, meta, elapsed):
     out.append("Summary  passed %d · failed %d · warnings %d · skipped %d · missing %d%s   (%d functions, %.1f s)" % (
         c["passed"], c["failed"], c["warnings"], c["skipped"], c["missing"],
         (" · probes %d" % c["info"]) if c["info"] else "", nfun, elapsed) + ("   · %s individual checks" % format(nchecks, ",") if nchecks else ""))
-    bad = c["failed"] > 0 or (opts.strict and c["warnings"] > 0) or (c["missing"] > 0 and False)
+    bad = failed(results, opts)
     out.append("Result   " + (st.c("1;31", "FAIL") if bad else st.c("1;32", "PASS")))
     return "\n".join(out), (1 if bad else 0)
