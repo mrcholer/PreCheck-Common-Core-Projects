@@ -16,10 +16,40 @@ PreCheck is an independent learning tool, not an official 42 evaluator or a guar
 ```sh
 git clone https://github.com/mrcholer/PreCheck-Common-Core-Projects.git
 cd PreCheck-Common-Core-Projects
-./install.sh
+make install
 ```
 
 No sudo required. Ensure `~/.local/bin` is in your PATH, or run `./prtest` directly.
+
+### Installation and updates
+
+Run these targets from the PreCheck checkout, not from your student project.
+
+| Command | Action |
+|---|---|
+| `make` / `make install` | Check dependencies and install the launcher |
+| `make update` | Pull the current branch from its upstream with `--ff-only`, then install |
+| `make uninstall` | Remove only this checkout's launcher symlink |
+| `make check` | Check dependencies and CLI version |
+| `make test` | List printf tests and run the printf harness smoke test |
+| `make version` | Print the checkout version |
+| `make help` | List targets |
+
+The update command does not reset local changes, force-pull, or switch branches.
+A divergent branch or missing upstream must be resolved manually. The installed
+launcher points at this checkout, so keep the repository in a stable location.
+Use `make install PREFIX=/custom/path` to choose another installation prefix.
+The legacy `install.sh` delegates to Make for compatibility.
+
+To install the ft_printf feature branch before it is merged:
+
+```sh
+git fetch origin
+git switch feat/printf-precheck
+make install
+```
+
+Afterward, use `make update` from that checkout to pull newer commits.
 
 ### Libft
 
@@ -32,7 +62,7 @@ prtest libft . --failed-only        # hide passing functions
 ```
 
 Default timeout is 10 s per test (`--timeout`). Requirements: Linux, `cc`, `make`, `nm`, `ar`, Python ≥ 3.8 (standard library only).
-Optional: `valgrind`, `norminette`. Install: `./install.sh` (symlink in `~/.local/bin`, no sudo).
+Optional: `valgrind`, `norminette`. Install: `make install` (symlink in `~/.local/bin`, no sudo).
 
 **PreCheck does not intentionally modify your submission files.** Your repo is copied to `/tmp/prtest-XXXX`, *your* Makefile is run there,
 and the resulting `libft.a` is what gets tested. Nothing is fixed or rewritten for you. This copy is not a security sandbox: only test projects and Makefiles you trust.
