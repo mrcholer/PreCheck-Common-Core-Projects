@@ -7,6 +7,7 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
+#include <errno.h>
 
 t_pt_shared	*pt_sh;
 int			pt_stress;
@@ -196,6 +197,8 @@ static void child_setup(int fail_at)
 		dup2(fd, 2);
 		close(fd);
 	}
+	rl.rlim_cur = rl.rlim_max = 64UL << 20;
+	setrlimit(RLIMIT_FSIZE, &rl);
 	alarm(pt_timeout);
 }
 
@@ -227,10 +230,13 @@ int pt_run_child(pt_test_fn fn, int fail_at, char *msg, size_t msgsz)
 			if (stray > 0)
 				pt_finish(PT_RC_STRAY, "", "no output on stdout/stderr", pt_fmt("%lld byte(s) written (leftover debug print?)", (long long)stray), "");
 		}
-		_exit(0);
+		_exit(PT_RC_PASS);
 	}
 	close(p[1]);
-	waitpid(pid, &st, 0);
+	if (pid < 0) { close(p[0]); snprintf(msg, msgsz, "fork failed"); return S_FAIL; }
+	pid_t waited;
+	do { waited = waitpid(pid, &st, 0); } while (waited < 0 && errno == EINTR);
+	if (waited < 0) { close(p[0]); snprintf(msg, msgsz, "waitpid failed"); return S_FAIL; }
 	r = read(p[0], msg, msgsz - 1);
 	msg[r > 0 ? r : 0] = 0;
 	close(p[0]);

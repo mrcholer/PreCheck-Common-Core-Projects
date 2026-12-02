@@ -112,7 +112,7 @@ def run_harness(binary, workdir, functions=None, categories=None, probe=False, s
         vg = Path(workdir) / "vglog"
         cmd = ["valgrind", "-q", "--error-exitcode=77", "--leak-check=full", "--errors-for-leak-kinds=definite",
                "--trace-children=no", "--log-file=%s.%%p" % vg] + args
-    env = dict(os.environ, **_env(workdir, sanitize, valgrind))
+    env = dict(os.environ, LC_ALL="C", **_env(workdir, sanitize, valgrind))
     if valgrind:
         env["PRTEST_LOG"] = str(Path(workdir) / "vglog")
     try:
@@ -133,6 +133,6 @@ def run_harness(binary, workdir, functions=None, categories=None, probe=False, s
         elif parts[0] == "L" and len(parts) >= 5:
             res.append(Result(parts[1], parts[2], parts[3], "LIST", int(parts[4])))
     err = p.stderr.strip()
-    if p.returncode != 0 and not res:
-        err = "harness exited with %d\n%s" % (p.returncode, err)
+    if p.returncode != 0:
+        return [], "harness exited with %d after %d results\n%s" % (p.returncode, len(res), err)
     return res, err
