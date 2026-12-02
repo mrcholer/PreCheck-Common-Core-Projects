@@ -1,4 +1,27 @@
-# prtest — a local tester for 42 Libft (subject v19.3)
+# PreCheck — Common Core Projects
+
+A local, Linux-first testing toolkit for 42 students. PreCheck builds a copy of your project, checks submission requirements and runs isolated C tests to help you find bugs before peer evaluation.
+
+## Supported projects
+
+| Project | Subject version | Status |
+|---|---|---|
+| Libft | 19.3 | Available |
+| ft_printf | 12.1 | Planned — implementation not yet merged or verified |
+
+PreCheck is an independent learning tool, not an official 42 evaluator or a guarantee of passing.
+
+## Quick start
+
+```sh
+git clone https://github.com/mrcholer/PreCheck-Common-Core-Projects.git
+cd PreCheck-Common-Core-Projects
+./install.sh
+```
+
+No sudo required. Ensure `~/.local/bin` is in your PATH, or run `./prtest` directly.
+
+### Libft
 
 ```
 prtest libft .                      # test the Libft in the current directory
@@ -11,10 +34,59 @@ prtest libft . --failed-only        # hide passing functions
 Default timeout is 10 s per test (`--timeout`). Requirements: Linux, `cc`, `make`, `nm`, `ar`, Python ≥ 3.8 (standard library only).
 Optional: `valgrind`, `norminette`. Install: `./install.sh` (symlink in `~/.local/bin`, no sudo).
 
-**It never touches your files.** Your repo is copied to `/tmp/prtest-XXXX`, *your* Makefile is run there,
-and the resulting `libft.a` is what gets tested. Nothing is fixed or rewritten for you.
+**PreCheck does not intentionally modify your submission files.** Your repo is copied to `/tmp/prtest-XXXX`, *your* Makefile is run there,
+and the resulting `libft.a` is what gets tested. Nothing is fixed or rewritten for you. This copy is not a security sandbox: only test projects and Makefiles you trust.
 
-## How big is the test suite?
+## ft_printf — planned test profile
+
+The ft_printf profile targets subject v12.1. The following describes the intended coverage, not features already available in this branch.
+
+| Area | Planned checks |
+|---|---|
+| Literal text and `%%` | Empty formats, adjacent percent escapes, mixed text |
+| `%c` and `%s` | All byte values, embedded NUL output, empty and long strings, read-only guarded inputs |
+| `%d`, `%i` | Zero, negative values, INT_MIN and INT_MAX |
+| `%u`, `%x`, `%X` | UINT_MAX, hexadecimal case, digit boundaries |
+| `%p` | Valid stack/heap pointers and platform-specific NULL representation |
+| Variadic arguments | Mixed types, 40+ arguments, repeated calls |
+| Output | Byte-for-byte libc comparison and independent return-count comparison |
+| Robustness | Seeded fuzzing, allocation tracking, write errors, timeout and crash isolation |
+| Submission | Makefile rules, archive at repository root, header prototype, allowed external symbols, README and Norm |
+
+The required archive is `libftprintf.a`, and the root header is `ft_printf.h` with
+`int ft_printf(const char *, ...);`. The subject allows nested C/header files and
+a bundled Libft. External functions are limited to `malloc`, `free`, `write`,
+`va_start`, `va_arg`, `va_copy`, and `va_end` (the last four are normally macros).
+
+### Planned bonus checks
+
+Width, precision, left alignment (`-`), zero padding (`0`), alternate form (`#`),
+positive signs (`+`) and space flags, including defined combinations.
+Bonus testing should be opt-in and gated by mandatory success. Invalid formats and
+mismatched arguments must not be treated as mandatory failures; NULL strings are
+a platform convention rather than an ISO C requirement.
+
+### Proposed commands (not available yet)
+
+```sh
+prtest printf .
+prtest ft_printf . --bonus
+prtest printf . --runs 3 --stress
+prtest printf . --verbose
+prtest printf . --failed-only
+prtest printf . --json
+prtest printf --list
+```
+
+### Shared engine roadmap
+
+- Automatic project detection and isolated subject profiles.
+- Fail on missing mandatory symbols or incomplete harness results.
+- Consistent strict-mode exit codes in JSON and terminal output.
+- Bounded output and clearer crash/timeout diagnostics.
+- Regression tests for Libft and ft_printf, including intentionally broken implementations.
+
+## How big is the Libft test suite?
 
 About **440 named tests**; most are loops, so the reference library goes through **~52 million individual checks** in ~20 s
 (`--runs 3` ≈ 156 million with different seeds and heap-fill patterns). Four layers per function:
@@ -55,7 +127,7 @@ prtest (Python)  →  copy repo to sandbox  →  run YOUR Makefile  →  nm / he
 * **The harness does not use your `libft.h`.** It has its own subject-derived prototypes (so a wrong
   prototype in your header can't silently make the tests pass). A separate check compiles your header
   against the subject's prototypes and reports conflicts (e.g. `ft_lstsize` must return `unsigned int` in v19.3).
-* **Every test runs in its own forked process** with a timeout (`--timeout`, default 3 s), memory limit,
+* **Every test runs in its own forked process** with a timeout (`--timeout`, default 10 s), memory limit,
   and its own stdout/stderr (leftover debug prints are reported as warnings). Crashes become `CRASH`, hangs `TIMEOUT`.
 * **Instrumented allocator** (linker `--wrap` of `malloc/free/calloc`, only for *your* code):
   every block sits against a `PROT_NONE` guard page (overflow = immediate fault), fresh memory is poisoned `0xA5`
@@ -119,4 +191,4 @@ harness/                C harness: run.c (fork runner), alloc.c (allocator/guard
 selftest/               golden reference + mutants + runner   examples/   broken sample project   docs/DESIGN.md
 ```
 
-_Last updated: 2026-11-03_
+
