@@ -16,7 +16,7 @@ PreCheck is an independent learning tool, not an official 42 evaluator or a guar
 ```sh
 git clone https://github.com/mrcholer/PreCheck-Common-Core-Projects.git
 cd PreCheck-Common-Core-Projects
-make install
+make
 ```
 
 No sudo required. Ensure `~/.local/bin` is in your PATH, or run `./prtest` directly.
@@ -27,8 +27,9 @@ Run these targets from the PreCheck checkout, not from your student project.
 
 | Command | Action |
 |---|---|
-| `make` / `make install` | Check dependencies and install the launcher |
-| `make update` | Pull the current branch from its upstream with `--ff-only`, then install |
+| `make` / `make update` | Fetch, show incoming commits, pull the current branch with `--ff-only`, and install using the updated Makefile |
+| `make check-updates` | Fetch and show incoming commits without modifying the working tree |
+| `make install` | Check dependencies and install the current checkout (offline) |
 | `make uninstall` | Remove only this checkout's launcher symlink |
 | `make check` | Check dependencies and CLI version |
 | `make test` | List printf tests and run the printf harness smoke test |
@@ -49,7 +50,7 @@ git switch feat/printf-precheck
 make install
 ```
 
-Afterward, use `make update` from that checkout to pull newer commits.
+Afterward, run `make` (or `make update`) from that checkout. It checks for new commits, pulls all tracked updates, and then installs using the freshly updated Makefile. If there is no network connection, use `make install` to install your existing checkout.
 
 ### Libft
 
@@ -128,7 +129,7 @@ prtest printf . --json --live   # JSON on stdout, progress on stderr
 
 Live progress is written to stderr and flushed immediately. The final report
 remains on stdout. `--failed-only` hides passing case progress.
-Run `make update` in the tester checkout to receive the latest version.
+Run `make` in the tester checkout to receive the latest version.
 
 ### Shared engine improvements
 
