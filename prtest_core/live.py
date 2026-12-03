@@ -13,6 +13,12 @@ class Progress:
         self.start = time.monotonic()
         self.completed = 0
         self.started = None
+        self.active = None
+        self.total = None
+        self.base_done = 0
+        self.guard_done = 0
+        self.group = None
+        self.statuses = {}
         self.stream = sys.stderr
 
     def write(self, text):
@@ -30,10 +36,29 @@ class Progress:
             args = args[:5] + ["..."]
         self.write("  [RUN] " + " ".join(args))
 
-    def begin(self, func, name):
+    def plan(self, total):
+        self.total = total
+        self.base_done = self.guard_done = 0
+        self.group = None
+        self.write("  Planned: %d base test cases (+ conditional front-guard passes)" % total)
+
+    def begin(self, func, name, category=""):
         self.started = time.monotonic()
+        self.active = (func, name)
         if not self.failed_only:
-            self.write("  ... %s / %s" % (func, name))
+            group = (category, func)
+            if group != self.group:
+                self.group = group
+                self.write("\n  -- %s / %s --" % group)
+            guard = name.endswith(" [front guard]")
+            index = self.base_done if guard else self.base_done + 1
+            prefix = "[%d/%d] " % (index, self.total) if self.total is not None else ""
+            self.write("  [RUN] %s%s" % (prefix, name))
+
+    def heartbeat(self):
+        if self.active and self.started is not None and not self.failed_only:
+            self.write("  [RUNNING %.1fs] %s / %s" % (
+                time.monotonic() - self.started, *self.active))
 
     def result(self, row, test=False):
         if not self.enabled:
@@ -41,7 +66,13 @@ class Progress:
         elapsed = time.monotonic() - self.started if test and self.started is not None else None
         if test:
             self.started = None
+            self.active = None
             self.completed += 1
+            if row.name.endswith(" [front guard]"):
+                self.guard_done += 1
+            else:
+                self.base_done += 1
+            self.statuses[row.status] = self.statuses.get(row.status, 0) + 1
         if self.failed_only and row.status in ("PASS", "INFO", "SKIP"):
             return
         status = row.status
@@ -52,7 +83,11 @@ class Progress:
         detail = " · %s checks" % format(row.checks, ",") if row.checks else ""
         if elapsed is not None:
             detail += " · %.2fs" % elapsed
-        prefix = "#%03d " % self.completed if test else ""
+        prefix = ""
+        if test:
+            prefix = "[%d/%d] " % (self.base_done, self.total) if self.total is not None else "#%03d " % self.completed
+            if row.name.endswith(" [front guard]"):
+                prefix += "[guard] "
         self.write("  [%s] %s%s%s" % (status, prefix, label, detail))
         if row.status not in ("PASS", "INFO", "SKIP"):
             for key in ("call", "expected", "actual", "hint"):
@@ -63,6 +98,9 @@ class Progress:
     def finish(self):
         self.stage("Finished in %.2fs · %d executed test cases" % (
             time.monotonic() - self.start, self.completed))
+        if self.statuses:
+            self.write("  " + " · ".join("%s %d" % (key, self.statuses[key])
+                                        for key in sorted(self.statuses)))
 
 
 class ResultList(list):

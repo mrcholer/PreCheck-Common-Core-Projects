@@ -147,6 +147,25 @@ source recompilation under ASan/UBSan is still unsupported for printf.
 
 ### Live testing
 
+Libft and printf use the same live progress protocol. Libft cases are grouped
+by category and function, preserving the original registration order within each
+function. A run shows the number of selected base cases, the current case,
+conditional front-guard passes (counted separately from the base total), exact
+verdicts, assertion counts, timings and a running heartbeat every second while
+a long case is still executing. Heartbeats report elapsed time, not fabricated
+assertion progress. Missing Libft symbols are reported immediately. A truncated
+harness protocol is rejected instead of reporting a false pass.
+
+```sh
+prtest libft .
+prtest libft . -f strlen,split --live
+prtest libft . -c memory --stress --live
+prtest libft . --runs 3 --live
+prtest libft . --no-live
+prtest libft . --json --live
+```
+
+
 Progress is enabled by default for text reports. Each project check and
 harness case is shown as it runs, with its real verdict, elapsed test time,
 individual check count and failure details. Repeated runs show their seed.
