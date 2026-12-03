@@ -90,10 +90,12 @@ def _condense(act):
 
 
 def run_harness(binary, workdir, functions=None, categories=None, probe=False, stress=False, seed=None,
-                timeout=3, sanitize=False, valgrind=False, list_only=False, poison=None, front=True, progress=None):
+                timeout=3, sanitize=False, valgrind=False, list_only=False, poison=None, front=True, progress=None, group_functions=False):
     args = [str(binary)]
     if list_only:
         args.append("--list")
+    if group_functions:
+        args.append("--group-functions")
     if functions:
         args += ["--function", ",".join(functions)]
     if categories:
@@ -120,12 +122,21 @@ def run_harness(binary, workdir, functions=None, categories=None, probe=False, s
     if valgrind:
         env["PRTEST_LOG"] = str(Path(workdir) / "vglog")
     res = []
+    planned = None
+    base_results = 0
+    started = None
 
     def consume(line):
+        nonlocal planned, base_results, started
         parts = line.split("\t")
-        if parts[0] == "B" and len(parts) >= 4:
+        if parts[0] == "P" and len(parts) == 2 and parts[1].isdigit():
+            planned = int(parts[1])
             if progress:
-                progress.begin(parts[1], parts[3])
+                progress.plan(planned)
+        elif parts[0] == "B" and len(parts) >= 4:
+            started = (parts[1], parts[2], parts[3])
+            if progress:
+                progress.begin(parts[1], parts[3], parts[2])
         elif parts[0] == "T" and len(parts) >= 10:
             _, func, cat, name, tier, status, call, exp, act, hint = parts[:10]
             checks = int(parts[10]) if len(parts) > 10 and parts[10].isdigit() else 0
@@ -133,6 +144,11 @@ def run_harness(binary, workdir, functions=None, categories=None, probe=False, s
             if status == "INFO":
                 exp, hint = "any outcome (undefined behaviour in libc too)", ""
             row = Result(func, cat, name, status, int(tier), call, exp, act, hint, checks)
+            if started != (func, cat, name):
+                raise ValueError('harness result without matching test start: ' + name)
+            started = None
+            if not name.endswith(' [front guard]'):
+                base_results += 1
             res.append(row)
             if progress:
                 progress.result(row, test=True)
@@ -140,17 +156,20 @@ def run_harness(binary, workdir, functions=None, categories=None, probe=False, s
             res.append(Result(parts[1], parts[2], parts[3], "LIST", int(parts[4])))
 
     try:
-        rc, err = stream_lines(cmd, workdir, env, consume)
+        rc, err = stream_lines(cmd, workdir, env, consume,
+                               heartbeat=progress.heartbeat if progress and progress.enabled else None)
     except subprocess.TimeoutExpired:
         return [], "harness timed out after %d results" % len(res)
-    except OSError as exc:
-        return [], "cannot execute harness: %s" % exc
+    except (OSError, ValueError) as exc:
+        return [], "harness execution error: %s" % exc
     if rc != 0:
         return [], "harness exited with %d after %d results\n%s" % (rc, len(res), err)
+    if not list_only and (planned is None or started is not None or base_results != planned):
+        return [], 'incomplete harness run: %d/%s base cases' % (base_results, planned)
     return res, err
 
 
-def stream_lines(cmd, cwd, env, consume, timeout=1800):
+def stream_lines(cmd, cwd, env, consume, timeout=1800, heartbeat=None, interval=1.0):
     """Read complete protocol lines as they arrive; never wait for process exit
     before reporting a case. stderr goes to disk to avoid a full-pipe deadlock."""
     deadline = time.monotonic() + timeout
@@ -163,8 +182,12 @@ def stream_lines(cmd, cwd, env, consume, timeout=1800):
                 sel.register(p.stdout, selectors.EVENT_READ)
                 while True:
                     remaining = deadline - time.monotonic()
-                    if remaining <= 0 or not sel.select(remaining):
+                    if remaining <= 0:
                         raise subprocess.TimeoutExpired(cmd, timeout)
+                    if not sel.select(min(remaining, interval) if heartbeat else remaining):
+                        if heartbeat:
+                            heartbeat()
+                        continue
                     chunk = os.read(p.stdout.fileno(), 65536)
                     if not chunk:
                         break

@@ -101,7 +101,7 @@ def main(argv=None):
             binary, text = harness.build(tmp, with_lib=False)
             if not binary:
                 return die("cannot build harness:\n" + tail(text, 20))
-            res, err = harness.run_harness(binary, tmp, funcs or None, [c for c in cats if c != "project"] or None, o.probe_ub, True, list_only=True)
+            res, err = harness.run_harness(binary, tmp, funcs or None, [c for c in cats if c != "project"] or None, o.probe_ub, True, list_only=True, group_functions=True)
             for r in res:
                 print("%-16s %-8s %s%s" % (r.func, r.cat, r.name, "" if r.tier == 1 else "  [tier %d]" % r.tier))
             print("\n%d tests" % len(res))
@@ -131,6 +131,7 @@ def main(argv=None):
             results.append(project_result("detected as Libft", "PASS", "", ", ".join(info["why"])))
         init = project.initial_files(proj)
         if not funcs and want_project:
+            progress.stage("Repository structure and README")
             project.hygiene_checks(proj, results)
         progress.stage("Makefile and archive checks")
         ok, log = project.makefile_checks(proj, results, init)
@@ -159,7 +160,9 @@ def main(argv=None):
             runnable = [f for f in sel if f in present]
             for f in sel:
                 if f not in present:
-                    tests.append(Result(f, spec.BY_NAME[f]["cat"], "implemented", "MISSING", 1, "", "ft_ function in libft.a", "symbol not found"))
+                    missing = Result(f, spec.BY_NAME[f]["cat"], "implemented", "MISSING", 1, "", "ft_ function in libft.a", "symbol not found")
+                    tests.append(missing)
+                    progress.result(missing)
             if o.valgrind and not shutil.which("valgrind"):
                 results.append(project_result("valgrind", "SKIP", "", "valgrind not installed"))
                 o.valgrind = False
@@ -170,7 +173,7 @@ def main(argv=None):
                     poison = POISONS[i % len(POISONS)] if o.runs > 1 else None
                     progress.stage("Libft tests · run %d/%d · seed 0x%x" % (i + 1, o.runs, seed))
                     res, err = harness.run_harness(binary, root, runnable, None, o.probe_ub, o.stress, seed, o.timeout, o.sanitize,
-                                                   o.valgrind, poison=poison, front=not o.no_front, progress=progress)
+                                                   o.valgrind, poison=poison, front=not o.no_front, progress=progress, group_functions=True)
                     if not res:
                         return die(err or "no tests returned")
                     for r in res:

@@ -73,6 +73,6 @@ help:
 		'make check-updates    Fetch and show incoming commits without changing files' \
 		'make uninstall        Remove this checkout launcher link' \
 		'make check            Check dependencies and launcher' \
-		'make test             Run printf harness smoke tests' \
+		'make test             Run printf and Libft live harness smoke tests' \
 		'make version          Show installed checkout version' \
 		'make install PREFIX=/custom/path  Override installation prefix'

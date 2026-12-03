@@ -303,6 +303,32 @@ static int in_list(const char *csv, const char *s)
 	return (0);
 }
 
+/* Stable ordering: keep the registration order within each function. */
+static void group_functions(void)
+{
+	for (size_t i = 1; i < g_ntests; ++i)
+	{
+		t_test t = g_tests[i];
+		size_t j = i;
+		while (j > 0)
+		{
+			int cmp = strcmp(g_tests[j - 1].cat, t.cat);
+			if (!cmp) cmp = strcmp(g_tests[j - 1].func, t.func);
+			if (cmp <= 0) break;
+			g_tests[j] = g_tests[j - 1];
+			--j;
+		}
+		g_tests[j] = t;
+	}
+}
+
+static int selected(t_test *t, const char *funcs, const char *cats, int probe)
+{
+	return in_list(funcs, t->func) && in_list(cats, t->cat)
+		&& (t->tier != T_UB || probe)
+		&& (!strstr(t->name, "[stress]") || pt_stress);
+}
+
 static void sanitize_field(char *s)
 {
 	for (; *s; s++)
@@ -340,13 +366,14 @@ int main(int argc, char **argv)
 	int		front_on = 1;
 
 	const char	*funcs = NULL, *cats = NULL;
-	int			list = 0, probe = 0, i;
+	int			list = 0, probe = 0, grouped = 0, i;
 	char		msg[4096];
 	size_t		k;
 
 	for (i = 1; i < argc; i++)
 	{
 		if (!strcmp(argv[i], "--list")) list = 1;
+		else if (!strcmp(argv[i], "--group-functions")) grouped = 1;
 		else if (!strcmp(argv[i], "--probe-ub")) probe = 1;
 		else if (!strcmp(argv[i], "--stress")) pt_stress = 1;
 		else if (!strcmp(argv[i], "--passthrough")) pt_passthru = 1;
@@ -360,16 +387,21 @@ int main(int argc, char **argv)
 	pt_sh = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
 	pt_mem_init();
 	setvbuf(stdout, NULL, _IOLBF, 0);
+	if (grouped) group_functions();
+	if (!list)
+	{
+		size_t planned = 0;
+		for (k = 0; k < g_ntests; ++k)
+			if (selected(&g_tests[k], funcs, cats, probe) && pt_fn_present(g_tests[k].func))
+				++planned;
+		printf("P\t%zu\n", planned);
+	}
 	for (k = 0; k < g_ntests; k++)
 	{
 		t_test *t = &g_tests[k];
 		int s;
 
-		if (!in_list(funcs, t->func) || !in_list(cats, t->cat))
-			continue ;
-		if (t->tier == T_UB && !probe)
-			continue ;
-		if (strstr(t->name, "[stress]") && !pt_stress)
+		if (!selected(t, funcs, cats, probe))
 			continue ;
 		if (list)
 		{
