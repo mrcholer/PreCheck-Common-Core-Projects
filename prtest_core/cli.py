@@ -26,7 +26,8 @@ def parse_args(argv):
     p.add_argument("--failed-only", action="store_true", help="hide passing functions")
     p.add_argument("--strict", action="store_true", help="convention warnings count as failures")
     p.add_argument("--probe-ub", action="store_true", help="also run undefined-behaviour probes (informational)")
-    p.add_argument("--stress", action="store_true", help="run heavy tests (huge lists)")
+    p.add_argument("--stress", action="store_true", help="run heavy tests (huge lists or exhaustive printf cases)")
+    p.add_argument("--deep", action="store_true", help="printf exhaustive stress tests with at least three seeded runs")
     p.add_argument("--sanitize", action="store_true", help="recompile your ft_*.c with ASan+UBSan and test those")
     p.add_argument("--valgrind", action="store_true", help="run the harness under valgrind (if installed)")
     p.add_argument("--runs", type=int, default=1, help="repeat the whole suite N times with different seeds and heap-fill patterns (deeper fuzzing)")
@@ -79,8 +80,8 @@ def main(argv=None):
     from . import printf
     if printf.matches(o.target):
         return printf.main(o, t0, progress)
-    if o.bonus:
-        return die("--bonus is available for printf only")
+    if o.bonus or o.deep:
+        return die("--bonus and --deep are available for printf only")
     try:
         funcs = norm_funcs(o.function)
     except ValueError as e:

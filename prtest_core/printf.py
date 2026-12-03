@@ -161,6 +161,9 @@ def submission_checks(proj, root, results, no_norm):
 def main(o, start, progress=None):
     progress = progress or live.Progress(o)
     from .cli import die
+    if o.deep:
+        o.stress = True
+        o.runs = max(3, o.runs)
     names = o.target[:]
     explicit = names and names[0] in ("printf", "ft_printf")
     if explicit:
@@ -195,6 +198,8 @@ def main(o, start, progress=None):
             print("\n%d tests" % len(rows))
             return 0
     progress.stage("ft_printf · preparing isolated project copy")
+    if o.deep:
+        progress.write("  Deep mode: exhaustive cases, %d seeds and heap poison patterns" % o.runs)
     root, proj = project.make_sandbox(path)
     results = live.ResultList(progress)
     build_failed = False

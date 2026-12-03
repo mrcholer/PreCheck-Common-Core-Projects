@@ -17,9 +17,15 @@ class PrintfHarnessTest(unittest.TestCase):
                               'int ft_printf(const char *f, ...) { va_list a; va_start(a,f); '
                               'int n=vprintf(f,a); va_end(a); '
                               'if (fflush(stdout)==EOF) return -1; return n; }\n')
-            for wrong in (False, True):
-                if wrong:
-                    source.write_text(source.read_text().replace("return n;", "return n + 1;"))
+            original = source.read_text()
+            mutations = {
+                "oracle": original,
+                "wrong_count": original.replace("return n;", "return n + 1;"),
+                "drop_output": original.replace("int n=vprintf(f,a);", "int n=vsnprintf(NULL,0,f,a);"),
+                "wrong_hex": original.replace("int n=vprintf(f,a);", "int n=vprintf(f,a); if (f[0]=='%' && f[1]=='X') { fputc('!',stdout); n++; }"),
+            }
+            for name, code in mutations.items():
+                source.write_text(code)
                 rc, log = run(["cc", "-c", str(source), "-o", str(root / "oracle.o")])
                 self.assertEqual(rc, 0, log)
                 rc, log = run(["ar", "rcs", str(root / "libftprintf.a"), str(root / "oracle.o")])
@@ -30,10 +36,13 @@ class PrintfHarnessTest(unittest.TestCase):
                 self.assertTrue(rows, err)
                 self.assertTrue(any(row.cat == "bonus" for row in rows))
                 bad = [row for row in rows if row.status != "PASS"]
-                if wrong:
-                    self.assertTrue(any(row.status == "FAIL" and "return value" in row.call for row in bad))
-                else:
+                if name == "oracle":
                     self.assertFalse(bad, [(x.name, x.actual) for x in bad])
+                    self.assertTrue(any(row.name.startswith("deep:") for row in rows))
+                elif name == "wrong_count":
+                    self.assertTrue(any(row.status == "FAIL" and "return value" in row.call for row in bad), name)
+                else:
+                    self.assertTrue(any(row.status == "FAIL" for row in bad), name)
 
 
 if __name__ == "__main__":
