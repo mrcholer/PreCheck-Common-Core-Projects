@@ -112,6 +112,39 @@ prtest printf . --valgrind
 
 `--sanitize` and `--opt` are not supported for printf yet; testing uses your actual built archive. `--valgrind` requires Valgrind. If Norminette is absent, printf reports a skip. Libft options remain unchanged.
 
+### Deep testing
+
+```sh
+prtest printf . --deep                 # exhaustive tests, at least three seeded runs
+prtest printf . --deep --bonus         # mandatory, then bonus
+prtest printf . --stress --runs 1      # one exhaustive pass
+prtest printf . --deep --runs 5 --timeout 30
+prtest printf . --deep --valgrind --timeout 120
+prtest printf . --deep --seed 0x1234
+```
+
+The regular suite now includes independent conversions, decimal and hexadecimal
+digit transitions, bit patterns, 729 short text/percent formats, binary output,
+guarded read-only strings and formats across page boundaries, randomized mixed
+formats, 64 correctly typed arguments, 512 pointer offsets, and repeated calls.
+Write-error tests exercise closed stdout, broken pipes and a full device, then
+verify that the next call succeeds.
+
+Stress mode adds an exhaustive 65,536-case numeric sweep (all 16-bit signed
+and unsigned values, five conversions per call), split into eight isolated
+shards; 1 MiB literal and string output; and allocation-failure/recovery probes.
+The latter are convention warnings, since the subject does not specify an
+allocation-failure policy. Each deep run repeats the exhaustive suite and changes
+the random seed and allocator poison pattern. No undefined variadic argument
+types or malformed formats are required to pass.
+
+The optional bonus suite adds 3,564 signed-format combinations, 2,100
+unsigned/hex-format combinations, precision-limited nonterminated guarded
+strings, character/string widths, and (under stress) 70,000-column widths
+and precisions. Runtime and assertion counts depend on guard passes, early
+failures and selected options. Valgrind is optional and substantially slower;
+source recompilation under ASan/UBSan is still unsupported for printf.
+
 ### Live testing
 
 Progress is enabled by default for text reports. Each project check and
