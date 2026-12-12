@@ -3,13 +3,23 @@
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 PYTHON ?= python3
+CARGO ?= $(or $(shell command -v cargo),$(wildcard $(HOME)/.cargo/bin/cargo),cargo)
 ROOT := $(CURDIR)
 LAUNCHER := $(ROOT)/prtest
 TARGET := $(BINDIR)/prtest
 
-.PHONY: all install update check-updates uninstall check test version help
+.PHONY: desktop desktop-build desktop-test all install update check-updates uninstall check test version help
 
 all: update
+
+desktop: check
+	@"$(CARGO)" run --locked --manifest-path desktop/Cargo.toml
+
+desktop-build: check
+	@"$(CARGO)" build --release --locked --manifest-path desktop/Cargo.toml
+
+desktop-test: check
+	@"$(CARGO)" test --locked --manifest-path desktop/Cargo.toml -- --include-ignored
 
 check:
 	@set -e; for tool in "$(PYTHON)" cc make nm ar; do \
@@ -74,5 +84,8 @@ help:
 		'make uninstall        Remove this checkout launcher link' \
 		'make check            Check dependencies and launcher' \
 		'make test             Run printf and Libft live harness smoke tests' \
+		'make desktop          Start the Rust desktop app' \
+		'make desktop-build    Build the release desktop executable' \
+		'make desktop-test     Run desktop unit and integration tests' \
 		'make version          Show installed checkout version' \
 		'make install PREFIX=/custom/path  Override installation prefix'
