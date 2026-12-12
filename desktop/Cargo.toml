@@ -1,0 +1,17 @@
+[package]
+name = "precheck"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+[dependencies]
+eframe = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+egui-phosphor = "0.11"
+egui-file-dialog = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+nix = { version = "0.30", features = ["signal"] }
+
+[profile.dev]
+debug = 0

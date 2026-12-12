@@ -10,7 +10,7 @@ PreCheck is a Linux-first testing toolkit for 42 students. It checks your submis
 - Guard pages, allocation tracking and failure injection
 - No sudo or third-party Python packages required
 
-[Installation](#installation-and-updates) · [Libft](#libft) · [ft_printf](#ft_printf--test-profile) · [Live testing](#live-testing) · [Options](#command-reference) · [Self-tests](#validating-prtest-itself)
+[Desktop app](#desktop-app) · [Installation](#installation-and-updates) · [Libft](#libft) · [ft_printf](#ft_printf--test-profile) · [Live testing](#live-testing) · [Options](#command-reference) · [Self-tests](#validating-prtest-itself)
 
 ## Supported projects
 
@@ -22,6 +22,40 @@ PreCheck is a Linux-first testing toolkit for 42 students. It checks your submis
 Both profiles are implemented on the default branch. Full regression validation of the latest changes is still pending.
 
 PreCheck is an independent learning tool, not an official 42 evaluator or a guarantee of passing.
+
+## Desktop app
+
+PreCheck Desktop is a native Rust/egui project explorer for Linux. Use **Ctrl K**
+to find a project, select **Open folder** to link your project root, then choose
+a mode and **Run checks**. The **Output** tab streams the local tester log.
+Expand a suite to see individual cases and failure details. **Try example** in
+Libft links the deliberately broken sample so you can explore a failing run.
+
+The list follows the classic 42 Common Core ranks 00–06, including alternative
+branches and exams. Your campus requirements may differ. Libft and ft_printf use
+the existing Python/C tester. The other projects have manual review checklists.
+**Mark complete** records your own progress independently of test results.
+Folder links and checklist choices live in
+`$XDG_CONFIG_HOME/precheck/workspace.json` (default `~/.config/precheck/workspace.json`).
+Unlinking a folder leaves its files intact. Reports last for the current session.
+
+**Only run trusted projects.** PreCheck executes the project's Makefile and code
+on your machine. A temporary copy provides no security isolation.
+
+From the repository root, use a Linux graphical session with OpenGL, the CLI
+prerequisites below and Rust 1.90 or newer with Cargo. The first build downloads
+the locked crates. The CLI alone does not require Rust.
+
+```sh
+make desktop        # build and open the app
+make desktop-build  # optimized binary in desktop/target/release/precheck
+make desktop-test   # parser tests plus real Libft and ft_printf runs
+```
+
+The app uses the checkout it was built from. For a relocatable Linux build,
+put the optimized executable next to `prtest` and keep `prtest_core/`,
+`harness/` and `examples/broken_libft/` alongside it. Run `./precheck` there.
+The bundled Inter fonts are distributed under the [SIL Open Font License](desktop/assets/Inter-LICENSE.txt).
 
 ## Installation and updates
 
