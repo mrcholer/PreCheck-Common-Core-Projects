@@ -45,33 +45,43 @@ Unlinking a folder leaves its files intact. Reports last for the current session
 **Only run trusted projects.** PreCheck executes the project's Makefile and code
 on your machine. A temporary copy provides no security isolation.
 
-From the repository root, use a Linux graphical session with OpenGL, the CLI
-prerequisites below and Rust 1.90 or newer with Cargo. The first build downloads
-the locked crates. The CLI alone does not require Rust.
+### Install and open PreCheck
 
-If Cargo 1.75 reports that `edition2024` is required, install a compatible
-toolchain. With [rustup](https://rustup.rs/) installed, run:
+From the repository root in a Linux desktop session, run
 
 ```sh
-rustup toolchain install 1.90.0 --profile minimal
 make desktop
 ```
 
-The desktop targets check both Cargo and rustc before loading the manifest.
-If the system tools are too old, they look for compatible user tools in
-`~/.cargo/bin` and installed rustup toolchains (1.90.0 or stable). This leaves
-your system Rust installation and default toolchain unchanged. Explicit
-`CARGO` and `RUSTC` overrides still take precedence.
+This command checks Cargo and rustc, builds the app, installs it for your
+user and opens it. After that, search for **PreCheck** in your applications
+menu. You can launch it there even after moving the checkout. Run
+`make desktop` again after pulling updates.
+
+The first build needs internet access, Python 3.8+, `cc`, `make`, `nm` and `ar`.
+The app requires a graphical session with OpenGL. No sudo is needed.
+
+- If both Rust tools are 1.90 or newer, PreCheck uses them. Compatible
+  `CARGO` and `RUSTC` overrides take priority.
+- If your tools are old (for example, Cargo 1.75), PreCheck looks for a
+  compatible user toolchain. If necessary, it installs Rust 1.90.0 with
+  rustup's minimal profile. Without rustup, it downloads the official
+  installer over HTTPS, checks its SHA-256 digest and keeps a private
+  toolchain under `$XDG_DATA_HOME/precheck/rust`. System Rust and shell
+  startup files stay unchanged.
+- The app, icon and tester live in `$XDG_DATA_HOME/precheck/app`. The menu
+  entry is `$XDG_DATA_HOME/applications/precheck.desktop`. The data directory
+  defaults to `~/.local/share`. Without a display, setup finishes and prints
+  the launch path.
+
+The terminal-only `prtest` command does not require Rust.
 
 ```sh
-make desktop        # build and open the app
-make desktop-build  # optimized binary in desktop/target/release/precheck
-make desktop-test   # parser tests plus real Libft and ft_printf runs
+make desktop-install  # install or refresh the menu entry without opening a window
+make desktop-build    # build desktop/target/release/precheck
+make desktop-test     # test setup and the Libft and ft_printf runners
 ```
 
-The app uses the checkout it was built from. For a relocatable Linux build,
-put the optimized executable next to `prtest` and keep `prtest_core/`,
-`harness/` and `examples/broken_libft/` alongside it. Run `./precheck` there.
 The bundled Inter fonts are distributed under the [SIL Open Font License](desktop/assets/Inter-LICENSE.txt).
 
 ## Installation and updates
@@ -92,6 +102,8 @@ Run these targets from the PreCheck checkout, not from your student project.
 |---|---|
 | `make` / `make update` | Fetch, show incoming commits, pull the current branch with `--ff-only`, and install using the updated Makefile |
 | `make check-updates` | Fetch and show incoming commits without modifying the working tree |
+| `make desktop` | Set up Rust, install PreCheck in the app menu and open it |
+| `make desktop-install` | Install the desktop app without launching it |
 | `make install` | Check dependencies and install the current checkout (offline) |
 | `make uninstall` | Remove only this checkout's launcher symlink |
 | `make check` | Check dependencies and CLI version |
