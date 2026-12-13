@@ -3,7 +3,6 @@
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 PYTHON ?= python3
-CARGO ?= $(or $(shell command -v cargo),$(wildcard $(HOME)/.cargo/bin/cargo),cargo)
 ROOT := $(CURDIR)
 LAUNCHER := $(ROOT)/prtest
 TARGET := $(BINDIR)/prtest
@@ -13,13 +12,13 @@ TARGET := $(BINDIR)/prtest
 all: update
 
 desktop: check
-	@"$(CARGO)" run --locked --manifest-path desktop/Cargo.toml
+	@sh desktop/cargo.sh run --locked --manifest-path desktop/Cargo.toml
 
 desktop-build: check
-	@"$(CARGO)" build --release --locked --manifest-path desktop/Cargo.toml
+	@sh desktop/cargo.sh build --release --locked --manifest-path desktop/Cargo.toml
 
 desktop-test: check
-	@"$(CARGO)" test --locked --manifest-path desktop/Cargo.toml -- --include-ignored
+	@sh desktop/cargo.sh test --locked --manifest-path desktop/Cargo.toml -- --include-ignored
 
 check:
 	@set -e; for tool in "$(PYTHON)" cc make nm ar; do \
