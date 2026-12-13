@@ -14,8 +14,12 @@ use std::{collections::HashMap, path::PathBuf, time::Duration};
 use workspace::Workspace;
 
 fn main() -> eframe::Result {
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/precheck.png"))
+        .expect("embedded PreCheck icon");
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
+            .with_app_id("precheck")
+            .with_icon(icon)
             .with_inner_size([1200., 805.])
             .with_min_inner_size([870., 565.]),
         ..Default::default()
