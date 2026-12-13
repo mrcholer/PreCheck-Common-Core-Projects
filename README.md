@@ -2,7 +2,7 @@
 
 **Local testing for 42 Common Core · v0.4.1**
 
-PreCheck is a Linux-first testing toolkit for 42 students. It checks your submission, builds a temporary copy with your own Makefile, and runs isolated C tests against the resulting library. Results stream to your terminal as each test executes.
+PreCheck is a Linux-first testing toolkit for 42 students. It checks your submission, builds a temporary copy with your own Makefile, and runs isolated C tests against the resulting library. Follow the results live in the [desktop app](#desktop-app) or your terminal.
 
 - Libft and ft_printf subject-specific testing
 - Live results, failure diagnostics, test timing and assertion counts
@@ -11,6 +11,10 @@ PreCheck is a Linux-first testing toolkit for 42 students. It checks your submis
 - No sudo or third-party Python packages required
 
 [Desktop app](#desktop-app) · [Installation](#installation-and-updates) · [Libft](#libft) · [ft_printf](#ft_printf--test-profile) · [Live testing](#live-testing) · [Options](#command-reference) · [Self-tests](#validating-prtest-itself)
+
+[![PreCheck Desktop with Libft selected in the Common Core project explorer and all eight check suites listed](docs/precheck-desktop.jpg)](docs/precheck-desktop.jpg)
+
+*To see how PreCheck reports failures, select **Libft**, choose **Try example**, then click **Run checks**.*
 
 ## Supported projects
 
@@ -28,8 +32,7 @@ PreCheck is an independent learning tool, not an official 42 evaluator or a guar
 PreCheck Desktop is a native Rust/egui project explorer for Linux. Use **Ctrl K**
 to find a project, select **Open folder** to link your project root, then choose
 a mode and **Run checks**. The **Output** tab streams the local tester log.
-Expand a suite to see individual cases and failure details. **Try example** in
-Libft links the deliberately broken sample so you can explore a failing run.
+Expand a suite to see individual cases and failure details.
 
 The list follows the classic 42 Common Core ranks 00–06, including alternative
 branches and exams. Your campus requirements may differ. Libft and ft_printf use
@@ -45,6 +48,20 @@ on your machine. A temporary copy provides no security isolation.
 From the repository root, use a Linux graphical session with OpenGL, the CLI
 prerequisites below and Rust 1.90 or newer with Cargo. The first build downloads
 the locked crates. The CLI alone does not require Rust.
+
+If Cargo 1.75 reports that `edition2024` is required, install a compatible
+toolchain. With [rustup](https://rustup.rs/) installed, run:
+
+```sh
+rustup toolchain install 1.90.0 --profile minimal
+make desktop
+```
+
+The desktop targets check both Cargo and rustc before loading the manifest.
+If the system tools are too old, they look for compatible user tools in
+`~/.cargo/bin` and installed rustup toolchains (1.90.0 or stable). This leaves
+your system Rust installation and default toolchain unchanged. Explicit
+`CARGO` and `RUSTC` overrides still take precedence.
 
 ```sh
 make desktop        # build and open the app
